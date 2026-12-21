@@ -7,11 +7,12 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ChatController extends Controller
 {
@@ -145,7 +146,7 @@ class ChatController extends Controller
                 : in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)
                     && (@getimagesize($file->getRealPath())['mime'] ?? null) === $mime;
             if (! $valid || $mime !== $file->getMimeType()) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['file' => 'Formato del file non valido.']);
+                throw ValidationException::withMessages(['file' => 'Formato del file non valido.']);
             }
         }
         $path = $file?->store("chat/{$company->id}", 'local');
@@ -169,7 +170,9 @@ class ChatController extends Controller
                 ]);
             });
         } catch (\Throwable $e) {
-            if ($path) Storage::disk('local')->delete($path);
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
             throw $e;
         }
         $this->signal($peer ? [$me, $peer] : $this->members($company->refresh())->pluck('id')->all());
@@ -188,6 +191,7 @@ class ChatController extends Controller
     {
         $this->authorizeChat($company, $request->user(), 0);
         $data = $request->validate(['day' => 'required|date_format:Y-m-d']);
+
         return response()->json($this->visibleAppointments($request, $company)->where('day', $data['day'])
             ->orderBy('starts')->get())->header('Cache-Control', 'private, no-store');
     }
@@ -198,6 +202,7 @@ class ChatController extends Controller
         $this->authorizeChat($company, $request->user(), $peer);
         $row = $this->thread($company, $request->user()->id, $peer)->where('id', $message)->whereNotNull('file_path')->first();
         abort_unless($row && Storage::disk('local')->exists($row->file_path), 404);
+
         return Storage::disk('local')->response($row->file_path, $row->file_name, [
             'Content-Type' => $row->file_type, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ], $request->boolean('preview') && str_starts_with($row->file_type, 'image/') ? 'inline' : 'attachment');
@@ -205,7 +210,7 @@ class ChatController extends Controller
 
     public function react(Request $request, Company $company, int $message)
     {
-        $data = $request->validate(['peer' => 'required|integer|min:0', 'emoji' => ['present', 'nullable', Rule::in(['👍','❤️','😂','🎉','😮','🙏'])]]);
+        $data = $request->validate(['peer' => 'required|integer|min:0', 'emoji' => ['present', 'nullable', Rule::in(['👍', '❤️', '😂', '🎉', '😮', '🙏'])]]);
         $peer = (int) $data['peer'];
         $me = $request->user()->id;
         $this->authorizeChat($company, $request->user(), $peer);
@@ -224,6 +229,7 @@ class ChatController extends Controller
             }
         });
         $this->signal($peer ? [$me, $peer] : $this->members($company)->pluck('id')->all());
+
         return response()->noContent();
     }
 
@@ -247,6 +253,7 @@ class ChatController extends Controller
             $key = ['user_id' => $me, 'company_id' => $company->id, 'peer' => $peer];
             if (DB::table('chat_reads')->where($key)->value('last_id') < $data['id']) {
                 DB::table('chat_reads')->updateOrInsert($key, ['last_id' => $data['id']]);
+
                 return true;
             }
 

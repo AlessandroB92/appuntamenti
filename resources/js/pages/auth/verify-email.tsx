@@ -13,7 +13,8 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
             {status === 'verification-link-sent' && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    È stato registrato un nuovo link di verifica per il tuo indirizzo email.
+                    È stato registrato un nuovo link di verifica per il tuo
+                    indirizzo email.
                 </div>
             )}
 

@@ -39,6 +39,7 @@ class AccountInvitationTest extends TestCase
                 $this->travel(61)->minutes();
                 $this->post(route('password.update'), $data)->assertSessionHasErrors('email');
                 $this->assertFalse($user->refresh()->hasVerifiedEmail());
+
                 continue;
             }
             $this->post(route('password.update'), $data)->assertRedirect(route('login'));

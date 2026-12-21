@@ -24,7 +24,7 @@ class AccountInvitation extends Notification
             ->subject("Imposta la tua password per {$this->company}")
             ->greeting("Ciao {$user->name},")
             ->line("Hai ricevuto un invito come {$role} per gestire gli appuntamenti di {$this->company}.")
-            ->line("Scegli una password per confermare il tuo indirizzo email e accedere al gestionale.")
+            ->line('Scegli una password per confermare il tuo indirizzo email e accedere al gestionale.')
             ->action('Imposta la tua password', route('password.reset', [
                 'token' => $this->token, 'email' => $user->email,
             ]))

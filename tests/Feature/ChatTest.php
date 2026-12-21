@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ChatTest extends TestCase
@@ -17,7 +20,7 @@ class ChatTest extends TestCase
         [$a, $b] = User::factory()->count(2)->create(['company_id' => $company->id, 'role' => 'operator']);
         $base = '/chat/'.$company->id;
         $this->actingAs($a)->postJson($base.'/messages', ['peer' => $b->id, 'body' => 'Prima'])->assertNoContent();
-        $table = \Illuminate\Support\Facades\DB::table('chat_messages');
+        $table = DB::table('chat_messages');
         $row = $table->sole();
         $this->actingAs($b)->postJson($base.'/read', ['peer' => $a->id, 'id' => $row->id])->assertNoContent();
         $this->assertDatabaseCount('chat_reads', 1);
@@ -59,12 +62,12 @@ class ChatTest extends TestCase
 
     public function test_private_uploads_search_replies_and_reactions_are_scoped(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
         $company = Company::create(['name' => 'Studio', 'slug' => 'studio']);
         $base = '/chat/'.$company->id;
         [$a, $b, $c] = User::factory()->count(3)->create(['company_id' => $company->id, 'role' => 'operator']);
         $this->actingAs($a)->postJson($base.'/messages', ['peer' => $b->id,
-            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('Listino.pdf', "%PDF-1.4\n%%EOF")])->assertNoContent();
+            'file' => UploadedFile::fake()->createWithContent('Listino.pdf', "%PDF-1.4\n%%EOF")])->assertNoContent();
         $url = $base.'?peer='.$a->id;
         $id = $this->actingAs($b)->getJson($url.'&q=LISTINO')->assertJsonCount(1, 'messages')
             ->assertJsonMissingPath('messages.0.file_path')->json('messages.0.id');
@@ -79,10 +82,10 @@ class ChatTest extends TestCase
         $this->putJson($base.'/reactions/'.$id, ['peer' => $a->id, 'emoji' => '👍'])->assertNotFound();
         $this->postJson($base.'/messages', ['peer' => 0, 'body' => 'Test', 'reply_id' => $id])->assertNotFound();
         $this->postJson($base.'/messages', ['peer' => 0,
-            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('file.jpg', '<html>test</html>')])->assertUnprocessable();
+            'file' => UploadedFile::fake()->createWithContent('file.jpg', '<html>test</html>')])->assertUnprocessable();
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
         $this->postJson($base.'/messages', ['peer' => 0,
-            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('foto.png', $png)])->assertNoContent();
+            'file' => UploadedFile::fake()->createWithContent('foto.png', $png)])->assertNoContent();
         $photo = $this->getJson($base.'?peer=0')->json('messages.0.id');
         $this->get($base.'/files/'.$photo.'?peer=0&preview=1')->assertOk()->assertHeader('Content-Type', 'image/png');
     }

@@ -50,7 +50,7 @@ class Availability
         $now = CarbonImmutable::now(self::ZONE);
         $date = CarbonImmutable::parse($day, self::ZONE);
         $hours = $this->hours($company, $date, $operator);
-        if (!$hours || $day < $now->toDateString()) {
+        if (! $hours || $day < $now->toDateString()) {
             return [];
         }
 

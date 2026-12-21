@@ -1,9 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureCompanyAccess;
+use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
-use App\Http\Middleware\EnsureSuperAdmin;
-use App\Http\Middleware\EnsureCompanyAccess;
+use App\Http\Middleware\LocalDevTunnel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend(\App\Http\Middleware\LocalDevTunnel::class);
+        $middleware->prepend(LocalDevTunnel::class);
 
         $middleware->alias([
             'super-admin' => EnsureSuperAdmin::class,

@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +27,7 @@ class OpeningHoursController extends Controller
         $personal = $request->user()->isOperator();
         $today = CarbonImmutable::today(Availability::ZONE)->toDateString();
         $operators = $company->users()->where('role', 'operator')
-            ->when($personal, fn ($q) => $q->whereKey($request->user()->id))->orderBy('name')->get(['id','name']);
+            ->when($personal, fn ($q) => $q->whereKey($request->user()->id))->orderBy('name')->get(['id', 'name']);
         $blocks = $company->unavailabilities()->where('last_day', '>=', $today)
             ->when($personal, fn ($q) => $q->where('operator_id', $request->user()->id))
             ->orderBy('first_day')->get();
@@ -36,8 +36,7 @@ class OpeningHoursController extends Controller
             ->whereIn('b.id', $blocks->modelKeys())->whereNull('a.cancelled_at')
             ->whereColumn('a.day', '>=', 'b.first_day')->whereColumn('a.day', '<=', 'b.last_day')
             ->where(fn ($q) => $q->whereNull('b.operator_id')->orWhereColumn('a.operator_id', 'b.operator_id'))
-            ->where(fn ($q) => $q->whereNull('b.starts')->orWhere(fn ($q) =>
-                $q->whereColumn('a.starts', '<', 'b.ends')->whereColumn('a.ends', '>', 'b.starts')))
+            ->where(fn ($q) => $q->whereNull('b.starts')->orWhere(fn ($q) => $q->whereColumn('a.starts', '<', 'b.ends')->whereColumn('a.ends', '>', 'b.starts')))
             ->orderBy('a.day')->orderBy('a.starts')
             ->get(['b.id as block_id', 'a.id', 'a.day', 'a.starts', 'a.customer', 'a.operator_id'])->groupBy('block_id');
         foreach ($blocks as $block) {
@@ -57,6 +56,7 @@ class OpeningHoursController extends Controller
     private function holidays(int $year): array
     {
         $easter = CarbonImmutable::createMidnightDate($year, 3, 21, Availability::ZONE)->addDays(easter_days($year));
+
         return [
             '01-01' => 'Capodanno', '01-06' => 'Epifania',
             $easter->format('m-d') => 'Pasqua', $easter->addDay()->format('m-d') => 'Lunedì dell’Angelo',
@@ -126,6 +126,7 @@ class OpeningHoursController extends Controller
             if ($warnings && ! $request->boolean('confirmed')) {
                 throw ValidationException::withMessages(['confirmed' => implode("\n", $warnings)]);
             }
+
             return $count;
         });
 

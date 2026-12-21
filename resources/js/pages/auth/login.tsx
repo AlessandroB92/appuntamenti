@@ -90,7 +90,6 @@ export default function Login({ status, canResetPassword }: Props) {
                                 Accedi
                             </Button>
                         </div>
-
                     </>
                 )}
             </Form>

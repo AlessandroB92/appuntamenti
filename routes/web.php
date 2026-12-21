@@ -1,20 +1,20 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Admin\CompanyController;
-use App\Http\Controllers\CalendarController;
-use App\Http\Controllers\BookingController;
-use App\Http\Controllers\ManageBookingController;
 use App\Http\Controllers\Admin\BookingPageController;
-use App\Http\Controllers\Admin\OpeningHoursController;
+use App\Http\Controllers\Admin\CompanyController;
 use App\Http\Controllers\Admin\ConfigurationController;
+use App\Http\Controllers\Admin\OpeningHoursController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserProfileController;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use App\Models\Company;
+use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ManageBookingController;
+use App\Models\Company;
 use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -46,6 +46,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         }
         if ($request->user()->isCompanyAdmin()) {
             abort_unless($request->user()->company_id, 403);
+
             return to_route('calendar.index', $request->user()->company_id);
         }
 

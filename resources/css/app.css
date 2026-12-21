@@ -142,8 +142,7 @@
         @apply bg-background text-foreground;
     }
 }
-button[id^="appointment-"]:target {
+button[id^='appointment-']:target {
     outline: 3px solid #0d9488;
     scroll-margin-top: 6rem;
 }
-

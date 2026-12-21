@@ -40,7 +40,14 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 message={errors.email}
                                 className="mt-2"
                             />
-                            {errors.email && <a className="text-sm underline" href="/forgot-password">Richiedi un nuovo link</a>}
+                            {errors.email && (
+                                <a
+                                    className="text-sm underline"
+                                    href="/forgot-password"
+                                >
+                                    Richiedi un nuovo link
+                                </a>
+                            )}
                         </div>
 
                         <div className="grid gap-2">

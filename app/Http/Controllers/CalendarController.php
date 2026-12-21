@@ -129,7 +129,7 @@ class CalendarController extends Controller
         $service = $company->services()->where('is_active', true)
             ->whereHas('operators', fn ($q) => $q->where('users.company_id', $company->id)->whereKey($operator))
             ->find($data['service_id']);
-        if (!$service) {
+        if (! $service) {
             throw ValidationException::withMessages(['service_id' => 'Servizio non disponibile per questo operatore.']);
         }
 
@@ -169,7 +169,7 @@ class CalendarController extends Controller
                     }
                 }
                 [$data, $service, $slots] = $this->options($request, $company, $availability, $appointment);
-                if (!isset($slots[$fields['starts']])) {
+                if (! isset($slots[$fields['starts']])) {
                     throw ValidationException::withMessages($conflict);
                 }
                 $row = [
@@ -190,10 +190,12 @@ class CalendarController extends Controller
                         $row['reminder_queued_at'] = null;
                     }
                     $existing->update($row);
+
                     return [Appointment::findOrFail($appointment), $before];
                 }
 
                 $id = DB::table('appointments')->insertGetId([...$row, 'created_at' => now()]);
+
                 return [Appointment::findOrFail($id), null];
             });
         } catch (QueryException $error) {

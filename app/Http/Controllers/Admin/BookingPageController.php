@@ -45,7 +45,7 @@ class BookingPageController extends Controller
         $logo = $data['remove_logo'] ? null : $previous;
         if ($request->hasFile('logo')) {
             $logo = $request->file('logo')->store('booking-logos', 'local');
-            if (!$logo) {
+            if (! $logo) {
                 throw ValidationException::withMessages(['logo' => 'Caricamento non riuscito. Riprova.']);
             }
         }

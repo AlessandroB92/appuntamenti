@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\User;
-use Inertia\Testing\AssertableInertia;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase

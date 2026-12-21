@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 class RemindAppointments extends Command
 {
     protected $signature = 'appointments:remind';
+
     protected $description = 'Invia i promemoria 24 ore prima degli appuntamenti';
 
     public function handle(): void

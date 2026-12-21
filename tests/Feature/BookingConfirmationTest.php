@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\Availability;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -16,6 +17,7 @@ class BookingConfirmationTest extends TestCase
     use RefreshDatabase;
 
     private Company $company;
+
     private array $data;
 
     protected function setUp(): void
@@ -139,25 +141,25 @@ class BookingConfirmationTest extends TestCase
     {
         $this->withoutVite();
         [$booking, $url, $messages] = $this->confirmedBooking();
-        $this->actingAs(User::factory()->create(['role'=>'company_admin', 'company_id'=>$this->company->id]));
+        $this->actingAs(User::factory()->create(['role' => 'company_admin', 'company_id' => $this->company->id]));
         $base = '/admin/companies/'.$this->company->id;
-        $payload = ['kind'=>'closure', 'first_day'=>$booking->day, 'last_day'=>$booking->day,
-            'starts'=>'10:30', 'ends'=>'12:00', 'reason'=>'Inventario'];
+        $payload = ['kind' => 'closure', 'first_day' => $booking->day, 'last_day' => $booking->day,
+            'starts' => '10:30', 'ends' => '12:00', 'reason' => 'Inventario'];
         $this->post($base.'/blocks', $payload)->assertSessionHasErrors('confirmed');
         $this->assertDatabaseCount('unavailabilities', 0);
-        $this->post($base.'/blocks', $payload + ['confirmed'=>true])->assertSessionHasNoErrors();
+        $this->post($base.'/blocks', $payload + ['confirmed' => true])->assertSessionHasNoErrors();
         $hours = $this->get($base.'/hours')->assertOk()->inertiaProps('blocks');
         $this->assertSame($booking->id, $hours[0]['conflicting'][0]['id']);
         $this->assertNull($booking->refresh()->cancelled_at);
         $this->assertCount(2, $messages);
-        $this->post($base.'/calendar', ['starts'=>'11:00'] + $this->data)->assertSessionHasErrors('starts');
+        $this->post($base.'/calendar', ['starts' => '11:00'] + $this->data)->assertSessionHasErrors('starts');
         auth()->logout();
-        $this->post('/prenota/studio', ['starts'=>'11:00'] + $this->data)->assertSessionHasErrors('starts');
+        $this->post('/prenota/studio', ['starts' => '11:00'] + $this->data)->assertSessionHasErrors('starts');
         $slots = $this->get($url)->assertOk()->viewData('week')[$booking->day];
         $this->assertArrayHasKey('09:45', $slots);
         $this->assertArrayNotHasKey('10:15', $slots);
         $this->assertArrayHasKey('12:00', $slots);
-        $this->post($url, ['action'=>'move','revision'=>$booking->revision(),'day'=>$booking->day,'starts'=>'11:00'])->assertStatus(409);
+        $this->post($url, ['action' => 'move', 'revision' => $booking->revision(), 'day' => $booking->day, 'starts' => '11:00'])->assertStatus(409);
     }
 
     public function test_operator_absence_is_personal_and_does_not_close_the_other_agenda(): void
@@ -165,20 +167,20 @@ class BookingConfirmationTest extends TestCase
         $this->withoutVite();
         $base = '/admin/companies/'.$this->company->id;
         $op = User::findOrFail($this->data['operator_id']);
-        $other = User::factory()->create(['role'=>'operator','company_id'=>$this->company->id]);
+        $other = User::factory()->create(['role' => 'operator', 'company_id' => $this->company->id]);
         $other->services()->attach($this->data['service_id']);
         $this->actingAs($op);
         $day = $this->data['day'];
-        $data = ['kind'=>'absence','operator_id'=>$op->id,'first_day'=>$day,'last_day'=>now()->addDays(5)->toDateString(),'reason'=>'Ferie'];
-        $this->post($base.'/blocks', ['kind'=>'closure']+$data)->assertForbidden();
-        $this->post($base.'/blocks', ['operator_id'=>$other->id]+$data)->assertForbidden();
-        $this->put($base.'/hours', ['week'=>[]])->assertForbidden();
+        $data = ['kind' => 'absence', 'operator_id' => $op->id, 'first_day' => $day, 'last_day' => now()->addDays(5)->toDateString(), 'reason' => 'Ferie'];
+        $this->post($base.'/blocks', ['kind' => 'closure'] + $data)->assertForbidden();
+        $this->post($base.'/blocks', ['operator_id' => $other->id] + $data)->assertForbidden();
+        $this->put($base.'/hours', ['week' => []])->assertForbidden();
         $this->post($base.'/blocks', $data)->assertSessionHasNoErrors();
         $block = $this->company->unavailabilities()->sole();
         $this->actingAs($other)->delete($base.'/blocks/'.$block->id)->assertForbidden();
         $this->assertSame([], $this->get($base.'/hours')->assertOk()->inertiaProps('blocks'));
         $this->post('/prenota/studio', $this->data)->assertSessionHasErrors('starts');
-        $this->post('/prenota/studio', ['operator_id'=>null]+$this->data)->assertSessionHasNoErrors();
+        $this->post('/prenota/studio', ['operator_id' => null] + $this->data)->assertSessionHasNoErrors();
         $this->assertSame($other->id, Appointment::sole()->operator_id);
         $this->actingAs($op)->delete($base.'/blocks/'.$block->id)->assertRedirect();
         $this->assertDatabaseCount('unavailabilities', 0);
@@ -186,15 +188,15 @@ class BookingConfirmationTest extends TestCase
 
     public function test_national_holidays_are_imported_once_per_company(): void
     {
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-16 12:00', Availability::ZONE));
-        $this->actingAs(User::factory()->create(['role'=>'super_admin']));
+        $this->travelTo(CarbonImmutable::parse('2026-12-16 12:00', Availability::ZONE));
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
         $path = '/admin/companies/'.$this->company->id.'/blocks';
-        for ($i=0; $i<2; $i++) {
-            $this->post($path, ['kind'=>'holidays','year'=>2027])->assertSessionHasNoErrors();
+        for ($i = 0; $i < 2; $i++) {
+            $this->post($path, ['kind' => 'holidays', 'year' => 2027])->assertSessionHasNoErrors();
         }
         $this->assertDatabaseCount('unavailabilities', 13);
-        $this->assertDatabaseHas('unavailabilities', ['first_day'=>'2027-03-29']);
-        $this->assertDatabaseHas('unavailabilities', ['first_day'=>'2027-10-04']);
+        $this->assertDatabaseHas('unavailabilities', ['first_day' => '2027-03-29']);
+        $this->assertDatabaseHas('unavailabilities', ['first_day' => '2027-10-04']);
     }
 
     public function test_daily_agenda_and_outcomes_are_scoped_and_reversible(): void
@@ -203,29 +205,29 @@ class BookingConfirmationTest extends TestCase
         [$booking, , $messages] = $this->confirmedBooking();
         $path = '/admin/companies/'.$this->company->id.'/calendar/'.$booking->id;
         $operator = $booking->operator;
-        $other = User::factory()->create(['role'=>'operator','company_id'=>$this->company->id]);
+        $other = User::factory()->create(['role' => 'operator', 'company_id' => $this->company->id]);
         $this->actingAs($operator);
         $this->assertSame($booking->id, $this->get('/dashboard')->assertOk()->inertiaProps('upcoming.id'));
-        $this->patch($path.'/outcome', ['outcome'=>'completed'])->assertSessionHasErrors('outcome');
+        $this->patch($path.'/outcome', ['outcome' => 'completed'])->assertSessionHasErrors('outcome');
         $this->travelTo($booking->startTime()->addHour());
-        $this->actingAs($other)->patch($path.'/outcome', ['outcome'=>'completed'])->assertNotFound();
+        $this->actingAs($other)->patch($path.'/outcome', ['outcome' => 'completed'])->assertNotFound();
         $this->assertSame([], $this->get('/dashboard')->assertOk()->inertiaProps('agenda'));
-        $this->actingAs($operator)->patch($path.'/outcome', ['outcome'=>'completed'])->assertSessionHasNoErrors();
+        $this->actingAs($operator)->patch($path.'/outcome', ['outcome' => 'completed'])->assertSessionHasNoErrors();
         $this->assertSame('completed', $this->get('/dashboard')->assertOk()->inertiaProps('agenda.0.outcome'));
         $this->delete($path)->assertSessionHasErrors('starts');
-        foreach (['company_admin'=>'no_show','super_admin'=>null] as $role=>$value) {
-            $this->actingAs(User::factory()->create(['role'=>$role,'company_id'=>$this->company->id]))
-                ->patch($path.'/outcome',['outcome'=>$value])->assertSessionHasNoErrors();
+        foreach (['company_admin' => 'no_show', 'super_admin' => null] as $role => $value) {
+            $this->actingAs(User::factory()->create(['role' => $role, 'company_id' => $this->company->id]))
+                ->patch($path.'/outcome', ['outcome' => $value])->assertSessionHasNoErrors();
             $this->assertSame($value, $booking->refresh()->outcome);
         }
         $this->assertCount(2, $messages);
-        $this->delete($path, ['notify_customer'=>false])->assertRedirect();
-        $this->patch($path.'/outcome', ['outcome'=>'completed'])->assertNotFound();
+        $this->delete($path, ['notify_customer' => false])->assertRedirect();
+        $this->patch($path.'/outcome', ['outcome' => 'completed'])->assertNotFound();
     }
 
     public function test_calendar_exports_keep_italian_times_and_a_stable_id(): void
     {
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-02 12:00', Availability::ZONE));
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 12:00', Availability::ZONE));
         $this->data['day'] = '2027-01-12';
         [$booking, $url, $messages] = $this->confirmedBooking();
         $mail = $messages->last()->getOriginalMessage();

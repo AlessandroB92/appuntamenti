@@ -31,12 +31,12 @@ class BookingController extends Controller
             ->filter(fn ($s) => $s->operators->isNotEmpty());
         $busy = $this->busyWeek($catalog->pluck('operators')->collapse()->pluck('id')->unique(), $today);
         $services = $catalog->map(fn ($s) => [
-                'id' => $s->id, 'name' => $s->name, 'minutes' => $s->duration_minutes,
-                'description' => $s->description,
-                'next' => $this->firstSlot($company, $s, $today, $busy, $availability),
-                'location' => $s->location,
-                'operators' => $s->operators->map->only(['id', 'name']),
-            ])->values();
+            'id' => $s->id, 'name' => $s->name, 'minutes' => $s->duration_minutes,
+            'description' => $s->description,
+            'next' => $this->firstSlot($company, $s, $today, $busy, $availability),
+            'location' => $s->location,
+            'operators' => $s->operators->map->only(['id', 'name']),
+        ])->values();
 
         return Inertia::render('booking', [
             'company' => $company->only(['name', 'slug', 'phone', 'email']),
@@ -61,7 +61,7 @@ class BookingController extends Controller
         if (isset($data['operator_id']) && $operators) {
             $operators = $operators->where('id', $data['operator_id']);
         }
-        if (!$operators || $operators->isEmpty()) {
+        if (! $operators || $operators->isEmpty()) {
             throw ValidationException::withMessages(['service_id' => 'Servizio o operatore non disponibile. Ricarica la pagina.']);
         }
 
@@ -140,7 +140,7 @@ class BookingController extends Controller
         $start = $data['starts'];
         foreach ($operators as $operator) {
             $slots = $availability->slots($company, $day, $operator->id, $service->duration_minutes, null);
-            if (!isset($slots[$start])) {
+            if (! isset($slots[$start])) {
                 continue;
             }
 

@@ -3,7 +3,13 @@ import { Link, router } from '@inertiajs/react';
 import { ArrowLeft, Building2, ChevronDown } from 'lucide-react';
 
 type Company = { id: number; name: string };
-type Section = 'overview' | 'configuration' | 'team' | 'hours' | 'calendar' | 'appearance';
+type Section =
+    | 'overview'
+    | 'configuration'
+    | 'team'
+    | 'hours'
+    | 'calendar'
+    | 'appearance';
 
 type Props = {
     company: Company;
@@ -13,21 +19,63 @@ type Props = {
     children: ReactNode;
 };
 
-export function CompanyWorkspaceLayout({ company, companies, isSuperAdmin, activeSection, children }: Props) {
+export function CompanyWorkspaceLayout({
+    company,
+    companies,
+    isSuperAdmin,
+    activeSection,
+    children,
+}: Props) {
     const root = `/admin/companies/${company.id}`;
-    const sections: { key: Section; title: string; href: string; visible: boolean }[] = [
-        { key: 'overview', title: 'Panoramica', href: root, visible: isSuperAdmin },
-        { key: 'calendar', title: 'Calendario', href: root + '/calendar', visible: true },
-        { key: 'hours', title: 'Orari e disponibilità', href: root + '/hours', visible: true },
-        { key: 'configuration', title: 'Sedi e servizi', href: `${root}/configuration`, visible: isSuperAdmin },
-        { key: 'team', title: 'Operatori', href: `${root}/team`, visible: isSuperAdmin },
-        { key: 'appearance', title: 'Pagina pubblica', href: root + '/appearance', visible: isSuperAdmin },
+    const sections: {
+        key: Section;
+        title: string;
+        href: string;
+        visible: boolean;
+    }[] = [
+        {
+            key: 'overview',
+            title: 'Panoramica',
+            href: root,
+            visible: isSuperAdmin,
+        },
+        {
+            key: 'calendar',
+            title: 'Calendario',
+            href: root + '/calendar',
+            visible: true,
+        },
+        {
+            key: 'hours',
+            title: 'Orari e disponibilità',
+            href: root + '/hours',
+            visible: true,
+        },
+        {
+            key: 'configuration',
+            title: 'Sedi e servizi',
+            href: `${root}/configuration`,
+            visible: isSuperAdmin,
+        },
+        {
+            key: 'team',
+            title: 'Operatori',
+            href: `${root}/team`,
+            visible: isSuperAdmin,
+        },
+        {
+            key: 'appearance',
+            title: 'Pagina pubblica',
+            href: root + '/appearance',
+            visible: isSuperAdmin,
+        },
     ];
 
     function changeCompany(companyId: string) {
         if (!companyId) return;
         const path = `/admin/companies/${companyId}`;
-        const target = activeSection === 'overview' ? path : path + '/' + activeSection;
+        const target =
+            activeSection === 'overview' ? path : path + '/' + activeSection;
         router.visit(target);
     }
 
@@ -41,45 +89,76 @@ export function CompanyWorkspaceLayout({ company, companies, isSuperAdmin, activ
                         </div>
                         <div className="min-w-0">
                             {isSuperAdmin ? (
-                                <Link href="/admin/companies" className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
-                                    <ArrowLeft className="size-3.5" /> Tutte le aziende
+                                <Link
+                                    href="/admin/companies"
+                                    className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                                >
+                                    <ArrowLeft className="size-3.5" /> Tutte le
+                                    aziende
                                 </Link>
                             ) : (
-                                <p className="mb-1 text-xs font-medium text-muted-foreground">Area aziendale</p>
+                                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                                    Area aziendale
+                                </p>
                             )}
-                            <h1 className="truncate text-2xl font-semibold tracking-tight">{company.name}</h1>
+                            <h1 className="truncate text-2xl font-semibold tracking-tight">
+                                {company.name}
+                            </h1>
                         </div>
                     </div>
 
                     {isSuperAdmin && companies.length > 1 && (
                         <div className="relative w-full max-w-xs">
-                            <label htmlFor="company-switcher" className="mb-1.5 block text-xs font-medium text-muted-foreground">Passa a un’altra azienda</label>
+                            <label
+                                htmlFor="company-switcher"
+                                className="mb-1.5 block text-xs font-medium text-muted-foreground"
+                            >
+                                Passa a un’altra azienda
+                            </label>
                             <select
                                 id="company-switcher"
                                 value={company.id}
-                                onChange={(event) => changeCompany(event.target.value)}
-                                className="border-input bg-background h-10 w-full appearance-none rounded-md border px-3 pr-9 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                                onChange={(event) =>
+                                    changeCompany(event.target.value)
+                                }
+                                className="h-10 w-full appearance-none rounded-md border border-input bg-background px-3 pr-9 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >
-                                {companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                {companies.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
                             </select>
-                            <ChevronDown className="pointer-events-none absolute right-3 top-[34px] size-4 text-muted-foreground" />
+                            <ChevronDown className="pointer-events-none absolute top-[34px] right-3 size-4 text-muted-foreground" />
                         </div>
                     )}
                 </div>
 
-                <nav aria-label="Sezioni azienda" className="flex gap-1 overflow-x-auto border-t px-3 py-2 md:px-5">
-                    {sections.filter((section) => section.visible).map((section) => (
-                        <Link
-                            key={section.key}
-                            href={section.href}
-                            prefetch={activeSection !== section.key && section.key !== 'calendar'}
-                            cacheFor="2s"
-                            aria-current={activeSection === section.key ? 'page' : undefined}
-                            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${activeSection === section.key ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-                        >
-                            {section.title}
-                        </Link>
-                    ))}
+                <nav
+                    aria-label="Sezioni azienda"
+                    className="flex gap-1 overflow-x-auto border-t px-3 py-2 md:px-5"
+                >
+                    {sections
+                        .filter((section) => section.visible)
+                        .map((section) => (
+                            <Link
+                                key={section.key}
+                                href={section.href}
+                                prefetch={
+                                    activeSection !== section.key &&
+                                    section.key !== 'calendar'
+                                }
+                                cacheFor="2s"
+                                aria-current={
+                                    activeSection === section.key
+                                        ? 'page'
+                                        : undefined
+                                }
+                                className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${activeSection === section.key ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+                            >
+                                {section.title}
+                            </Link>
+                        ))}
                 </nav>
             </section>
 

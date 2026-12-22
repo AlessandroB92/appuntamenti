@@ -19,7 +19,10 @@ class SendBookingConfirmation implements ShouldQueue
 
     public int $tries = 3;
 
+    /** @var list<int> */
     public array $backoff = [30, 120];
+
+    private bool $forOperator = false;
 
     public function __construct(
         private int $id,
@@ -27,8 +30,10 @@ class SendBookingConfirmation implements ShouldQueue
         private string $revision,
         private string $event,
         private ?string $previous = null,
-        private bool $forOperator = false,
-    ) {}
+        bool $forOperator = false,
+    ) {
+        $this->forOperator = $forOperator;
+    }
 
     public static function schedule(int|Appointment $record, string $event = 'created', ?string $previous = null): void
     {
@@ -55,7 +60,7 @@ class SendBookingConfirmation implements ShouldQueue
         }
 
         $company = $booking->company;
-        $forOperator = $this->forOperator ?? false;
+        $forOperator = $this->forOperator;
         $operator = $booking->operator;
         if ($forOperator && (! $operator?->isOperator() || ! $operator->hasVerifiedEmail()
             || $operator->company_id !== $booking->company_id)) {

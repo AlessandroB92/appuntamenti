@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -13,10 +15,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChatController extends Controller
 {
-    private function members(Company $company)
+    /**
+     * @return \Illuminate\Database\Eloquent\Builder<User>
+     */
+    private function members(Company $company): \Illuminate\Database\Eloquent\Builder
     {
         return User::whereNotNull('email_verified_at')->where(function ($query) use ($company) {
             $query->where(fn ($q) => $q->where('company_id', $company->id)->whereIn('role', ['company_admin', 'operator']));
@@ -43,7 +49,7 @@ class ChatController extends Controller
             : $messages->whereNull('recipient_id');
     }
 
-    public function index(Request $request, Company $company)
+    public function index(Request $request, Company $company): JsonResponse
     {
         $me = $request->user()->id;
         $data = $request->validate(['peer' => 'sometimes|integer|min:0', 'before' => 'sometimes|integer|min:1', 'q' => 'nullable|string|max:100']);
@@ -52,7 +58,7 @@ class ChatController extends Controller
         $members = $this->members($company)->get(['id', 'name', 'role']);
         $prefix = "chat:online:{$company->id}:";
         $presence = Cache::many($members->map(fn ($member) => $prefix.$member->id)->all());
-        $now = now()->timestamp;
+        $now = now()->getTimestamp();
         if (($presence[$prefix.$me] ?? 0) <= $now - 10) {
             Cache::put($prefix.$me, $now, 60);
         }
@@ -60,7 +66,7 @@ class ChatController extends Controller
             if ($member->isSuperAdmin()) {
                 $member->name = 'Super Admin';
             }
-            $member->online = $member->id === $me || ($presence[$prefix.$member->id] ?? 0) > $now - 60;
+            $member->setAttribute('online', $member->id === $me || ($presence[$prefix.$member->id] ?? 0) > $now - 60);
         }
         $members = $members->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         $contacts = $request->user()->isSuperAdmin() ? [] : $members->where('role', '<>', 'super_admin')
@@ -128,7 +134,7 @@ class ChatController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function send(Request $request, Company $company)
+    public function send(Request $request, Company $company): Response
     {
         $data = $request->validate([
             'peer' => 'required|integer|min:0', 'body' => 'nullable|required_without_all:file,appointment_id|string|max:2000',
@@ -144,7 +150,7 @@ class ChatController extends Controller
             $valid = $mime === 'application/pdf'
                 ? file_get_contents($file->getRealPath(), false, null, 0, 5) === '%PDF-'
                 : in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)
-                    && (@getimagesize($file->getRealPath())['mime'] ?? null) === $mime;
+                    && ($image = @getimagesize($file->getRealPath())) !== false && $image['mime'] === $mime;
             if (! $valid || $mime !== $file->getMimeType()) {
                 throw ValidationException::withMessages(['file' => 'Formato del file non valido.']);
             }
@@ -187,7 +193,7 @@ class ChatController extends Controller
             ->select(['id', 'customer', 'day', 'starts']);
     }
 
-    public function appointments(Request $request, Company $company)
+    public function appointments(Request $request, Company $company): JsonResponse
     {
         $this->authorizeChat($company, $request->user(), 0);
         $data = $request->validate(['day' => 'required|date_format:Y-m-d']);
@@ -196,7 +202,7 @@ class ChatController extends Controller
             ->orderBy('starts')->get())->header('Cache-Control', 'private, no-store');
     }
 
-    public function file(Request $request, Company $company, int $message)
+    public function file(Request $request, Company $company, int $message): StreamedResponse
     {
         $peer = (int) $request->validate(['peer' => 'required|integer|min:0'])['peer'];
         $this->authorizeChat($company, $request->user(), $peer);
@@ -208,7 +214,7 @@ class ChatController extends Controller
         ], $request->boolean('preview') && str_starts_with($row->file_type, 'image/') ? 'inline' : 'attachment');
     }
 
-    public function react(Request $request, Company $company, int $message)
+    public function react(Request $request, Company $company, int $message): Response
     {
         $data = $request->validate(['peer' => 'required|integer|min:0', 'emoji' => ['present', 'nullable', Rule::in(['👍', '❤️', '😂', '🎉', '😮', '🙏'])]]);
         $peer = (int) $data['peer'];
@@ -216,7 +222,7 @@ class ChatController extends Controller
         $this->authorizeChat($company, $request->user(), $peer);
         DB::transaction(function () use ($company, $me, $peer, $message, $data) {
             $row = $this->thread($company, $me, $peer)->where('id', $message)->lockForUpdate()->first();
-            abort_unless($row, 404);
+            abort_unless($row !== null, 404);
             $key = ['message_id' => $message, 'user_id' => $me];
             $existing = DB::table('chat_reactions')->where($key);
             if (! $data['emoji']) {
@@ -233,7 +239,7 @@ class ChatController extends Controller
         return response()->noContent();
     }
 
-    public function read(Request $request, Company $company)
+    public function read(Request $request, Company $company): Response
     {
         $data = $request->validate([
             'peer' => 'required|integer|min:0', 'id' => 'required|integer|min:1',
@@ -266,7 +272,7 @@ class ChatController extends Controller
         return response()->noContent();
     }
 
-    public function support(Request $request, Company $company)
+    public function support(Request $request, Company $company): Response
     {
         $user = $request->user();
         abort_unless($company->is_active && $user->isSuperAdmin(), 403);
@@ -302,6 +308,9 @@ class ChatController extends Controller
         return response()->noContent();
     }
 
+    /**
+     * @param  array<int, int|null>  $ids
+     */
     private function signal(array $ids): void
     {
         if (config('broadcasting.default') !== 'reverb' || app()->runningUnitTests()) {

@@ -7,7 +7,9 @@ use App\Models\Appointment;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 class ManageBookingController extends Controller
@@ -31,10 +33,14 @@ class ManageBookingController extends Controller
             && $booking->service->operators()->where('users.company_id', $booking->company_id)->whereKey($booking->operator_id)->exists();
     }
 
+    /**
+     * @param  iterable<\stdClass>|null  $busy
+     * @return array<string, string>
+     */
     private function slots(Appointment $booking, string $day, ?iterable $busy = null): array
     {
         // The weekly query already excludes the current appointment.
-        $slots = $this->availability->slots($booking->company, $day, $booking->operator_id,
+        $slots = $this->availability->slots($booking->company ?? abort(404), $day, $booking->operator_id,
             $booking->durationMinutes(), $busy === null ? $booking->id : null, $busy);
 
         if ($day === $booking->day) {
@@ -45,11 +51,15 @@ class ManageBookingController extends Controller
         return array_filter($slots, fn ($time) => $day.' '.$time > $minimum, ARRAY_FILTER_USE_KEY);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function calendar(Appointment $booking, ?string $day, bool $firstAvailable): array
     {
         $minimumDay = $this->earliest($booking)->toDateString();
         $selectedDay = $day ?? $booking->day;
-        $monday = CarbonImmutable::parse($selectedDay, Availability::ZONE)->locale('it')->startOfWeek(1);
+        $monday = CarbonImmutable::parse($selectedDay, Availability::ZONE)->startOfWeek(1);
+        $monday->locale('it');
         $sunday = $monday->addDays(6);
         $busy = DB::table('appointments')->where('operator_id', $booking->operator_id)
             ->where('id', '!=', $booking->id)->whereNull('cancelled_at')
@@ -68,7 +78,7 @@ class ManageBookingController extends Controller
         return compact('minimumDay', 'selectedDay', 'week', 'monday', 'sunday');
     }
 
-    public function show(Request $request, Appointment $appointment)
+    public function show(Request $request, Appointment $appointment): Response
     {
         $this->checkRecipient($request, $appointment);
 
@@ -87,7 +97,7 @@ class ManageBookingController extends Controller
         return sprintf('#%02x%02x%02x', ...$rgb);
     }
 
-    private function page(Appointment $booking, ?string $day = null, ?string $error = null, int $status = 200, bool $firstAvailable = false)
+    private function page(Appointment $booking, ?string $day = null, ?string $error = null, int $status = 200, bool $firstAvailable = false): Response
     {
         $summary = $booking->summary();
         $canMove = $summary['canChange'] && $this->canReschedule($booking);
@@ -106,7 +116,7 @@ class ManageBookingController extends Controller
         ]);
     }
 
-    public function update(Request $request, Appointment $appointment)
+    public function update(Request $request, Appointment $appointment): Response|RedirectResponse
     {
         $this->checkRecipient($request, $appointment);
         $validator = validator($request->post(), [

@@ -24,7 +24,7 @@ class ResetUserPassword implements ResetsUserPasswords
 
         // Fortify has already validated the single-use token for this email.
         if (($user->isCompanyAdmin() || $user->isOperator()) && ! $user->hasVerifiedEmail()) {
-            $user->email_verified_at = now();
+            $user->setAttribute('email_verified_at', now());
         }
 
         $user->forceFill([

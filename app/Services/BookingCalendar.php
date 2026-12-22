@@ -11,6 +11,9 @@ class BookingCalendar
 
     public function __construct(private Appointment $booking) {}
 
+    /**
+     * @return array<string, mixed>
+     */
     private function fields(): array
     {
         $booking = $this->booking;

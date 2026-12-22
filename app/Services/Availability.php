@@ -3,20 +3,28 @@
 namespace App\Services;
 
 use App\Models\Company;
+use App\Models\Unavailability;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Availability
 {
     public const ZONE = 'Europe/Rome';
 
-    public function blocks(Company $company, string $day)
+    /**
+     * @return Collection<int, Unavailability>
+     */
+    public function blocks(Company $company, string $day): Collection
     {
         $company->loadMissing('unavailabilities');
 
         return $company->unavailabilities->filter(fn ($row) => $row->first_day <= $day && $row->last_day >= $day)->values();
     }
 
+    /**
+     * @return array<int, array{start: string, end: string}>
+     */
     public function hours(Company $company, CarbonImmutable $date, ?int $operator = null): array
     {
         $hours = $company->opening_hours[$date->dayOfWeekIso - 1] ?? [];
@@ -45,6 +53,10 @@ class Availability
     }
 
     // Local wall-clock times. Offer quarter-hour steps and the first minute after a booking.
+    /**
+     * @param  iterable<\stdClass>|null  $busy
+     * @return array<string, string>
+     */
     public function slots(Company $company, string $day, int $operator, int $duration, ?int $except, ?iterable $busy = null): array
     {
         $now = CarbonImmutable::now(self::ZONE);

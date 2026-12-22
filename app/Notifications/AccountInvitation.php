@@ -10,6 +10,9 @@ class AccountInvitation extends Notification
 {
     public function __construct(private string $token, private string $company) {}
 
+    /**
+     * @return list<string>
+     */
     public function via(User $user): array
     {
         return ['mail'];

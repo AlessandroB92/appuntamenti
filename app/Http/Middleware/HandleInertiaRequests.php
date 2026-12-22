@@ -49,7 +49,7 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'chatJoined' => (bool) data_get($request->route('company'), 'chat_support'),
             'chatCompany' => $request->user()?->isSuperAdmin()
-                ? (data_get($request->route('company'), 'is_active') ? $request->route('company')->id : null)
+                ? (data_get($request->route('company'), 'is_active') ? data_get($request->route('company'), 'id') : null)
                 : $request->user()?->company_id,
             'chatSocket' => $request->user() && config('broadcasting.default') === 'reverb' ? [
                 'key' => config('broadcasting.connections.reverb.key'),

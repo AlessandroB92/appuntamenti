@@ -19,21 +19,25 @@ class Appointment extends Model
         return $this->startTime()->format('d/m/Y H:i').' – '.substr($this->ends, 0, 5);
     }
 
+    /** @return BelongsTo<Company, $this> */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function operator(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Service, $this> */
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
     }
 
+    /** @return BelongsTo<Location, $this> */
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
@@ -74,16 +78,20 @@ class Appointment extends Model
         return (int) $this->startTime()->diffInMinutes($end);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function summary(): array
     {
         $start = $this->startTime();
         $end = CarbonImmutable::parse($this->day.' '.$this->ends, Availability::ZONE);
+        $start->locale('it');
         $color = $this->company->booking_page['color'] ?? '#087668';
 
         return [
             'appointment' => $this,
             'company' => $this->company,
-            'date' => $start->locale('it')->isoFormat('dddd D MMMM YYYY'),
+            'date' => $start->isoFormat('dddd D MMMM YYYY'),
             'time' => $start->format('H:i').' – '.$end->format('H:i'),
             'minutes' => $this->durationMinutes(),
             'deadline' => $this->deadline()->format('d/m/Y H:i'),

@@ -45,7 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return app(CalendarController::class)->dashboard($request);
         }
         if ($request->user()->isCompanyAdmin()) {
-            abort_unless($request->user()->company_id, 403);
+            abort_unless($request->user()->company_id !== null, 403);
 
             return to_route('calendar.index', $request->user()->company_id);
         }
@@ -65,7 +65,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         }
 
         abort_unless($user->isCompanyAdmin(), 403);
-        abort_unless($user->company_id, 403);
+        abort_unless($user->company_id !== null, 403);
 
         return to_route('calendar.index', $user->company_id);
     })->name('company.home');

@@ -9,10 +9,13 @@ use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class CalendarController extends Controller
 {
@@ -25,7 +28,7 @@ class CalendarController extends Controller
             ->when($user->isOperator(), fn ($q) => $q->where('operator_id', $user->id));
     }
 
-    public function dashboard(Request $request)
+    public function dashboard(Request $request): Response
     {
         $user = $request->user();
         $company = $user->company;
@@ -47,7 +50,7 @@ class CalendarController extends Controller
         ]);
     }
 
-    public function outcome(Request $request, Company $company, int $appointment)
+    public function outcome(Request $request, Company $company, int $appointment): RedirectResponse
     {
         $data = $request->validate(['outcome' => 'present|nullable|in:completed,no_show']);
         DB::transaction(function () use ($request, $company, $appointment, $data) {
@@ -62,7 +65,7 @@ class CalendarController extends Controller
         return back()->with('success', 'Esito aggiornato.');
     }
 
-    public function index(Request $request, Company $company, Availability $availability)
+    public function index(Request $request, Company $company, Availability $availability): Response
     {
         abort_unless(validator($request->query(), [
             'date' => 'sometimes|date_format:Y-m-d',
@@ -117,7 +120,10 @@ class CalendarController extends Controller
         ]);
     }
 
-    private function options(Request $request, Company $company, Availability $availability, ?int $except)
+    /**
+     * @return array<int, mixed>
+     */
+    private function options(Request $request, Company $company, Availability $availability, ?int $except): array
     {
         $data = $request->validate([
             'day' => 'required|date_format:Y-m-d',
@@ -128,7 +134,7 @@ class CalendarController extends Controller
         abort_if($request->user()->isOperator() && $operator !== $request->user()->id, 403);
         $service = $company->services()->where('is_active', true)
             ->whereHas('operators', fn ($q) => $q->where('users.company_id', $company->id)->whereKey($operator))
-            ->find($data['service_id']);
+            ->find((int) $data['service_id']);
         if (! $service) {
             throw ValidationException::withMessages(['service_id' => 'Servizio non disponibile per questo operatore.']);
         }
@@ -136,7 +142,7 @@ class CalendarController extends Controller
         return [$data, $service, $availability->slots($company, $data['day'], $operator, $service->duration_minutes, $except)];
     }
 
-    public function slots(Request $request, Company $company, Availability $availability)
+    public function slots(Request $request, Company $company, Availability $availability): JsonResponse
     {
         $except = $request->integer('except') ?: null;
         if ($except) {
@@ -147,7 +153,7 @@ class CalendarController extends Controller
         return response()->json(['slots' => $slots])->header('Cache-Control', 'no-store');
     }
 
-    public function save(Request $request, Company $company, Availability $availability, ?int $appointment = null)
+    public function save(Request $request, Company $company, Availability $availability, ?int $appointment = null): RedirectResponse
     {
         $fields = $request->validate([
             'customer' => 'required|string|max:150',
@@ -163,7 +169,7 @@ class CalendarController extends Controller
                 $existing = $this->appointments($request, $company)->where('id', $appointment);
                 $before = null;
                 if ($appointment !== null) {
-                    $before = (new Appointment)->newFromBuilder($existing->lockForUpdate()->first() ?? abort(404));
+                    $before = (new Appointment)->newFromBuilder((array) ($existing->lockForUpdate()->first() ?? abort(404)));
                     if ($before->outcome) {
                         throw ValidationException::withMessages(['starts' => 'Rimuovi prima l’esito registrato.']);
                     }
@@ -179,7 +185,7 @@ class CalendarController extends Controller
                     'customer' => $fields['customer'],
                     'phone' => $fields['phone'] ?? null,
                     'email' => $fields['email'] ?? null,
-                    'notify_customer' => $fields['notify_customer'] ?? $before?->notify_customer ?? true,
+                    'notify_customer' => $fields['notify_customer'] ?? $before->notify_customer ?? true,
                     'starts' => $fields['starts'],
                     'ends' => $slots[$fields['starts']],
                     'updated_at' => now(),
@@ -217,7 +223,7 @@ class CalendarController extends Controller
             ->with('success', $appointment ? 'Appuntamento aggiornato.' : 'Appuntamento creato.');
     }
 
-    public function cancel(Request $request, Company $company, int $appointment)
+    public function cancel(Request $request, Company $company, int $appointment): RedirectResponse
     {
         $request->validate(['notify_customer' => 'sometimes|boolean']);
         $saved = DB::transaction(function () use ($request, $company, $appointment) {

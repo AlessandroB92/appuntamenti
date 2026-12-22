@@ -34,5 +34,20 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Check frontend formatting and lint
+        run: npm run check
+
+      - name: Check TypeScript
+        run: npm run types:check
+
+      - name: Clear Laravel configuration cache
+        run: php artisan config:clear
+
+      - name: Check PHP formatting
+        run: composer lint:check
+
+      - name: Analyse PHP with PHPStan
+        run: composer types:check
+
+      - name: Run Laravel tests
+        run: php artisan test

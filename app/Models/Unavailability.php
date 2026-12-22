@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class Unavailability extends Model
@@ -10,7 +11,10 @@ class Unavailability extends Model
 
     protected $fillable = ['operator_id', 'first_day', 'last_day', 'starts', 'ends', 'reason', 'holiday'];
 
-    public function conflicts()
+    /**
+     * @return Collection<int, Appointment>
+     */
+    public function conflicts(): Collection
     {
         return Appointment::where('company_id', $this->company_id)->whereNull('cancelled_at')
             ->whereBetween('day', [$this->first_day, $this->last_day])

@@ -15,6 +15,10 @@ use Inertia\Response;
 
 class OpeningHoursController extends Controller
 {
+    /**
+     * @param  array<int, mixed>|null  $hours
+     * @return array<int, mixed>
+     */
     private function orderedWeek(?array $hours): array
     {
         // Validation can put closed days first. Keep weekday keys so JSON stays a Monday-first list.
@@ -40,7 +44,7 @@ class OpeningHoursController extends Controller
             ->orderBy('a.day')->orderBy('a.starts')
             ->get(['b.id as block_id', 'a.id', 'a.day', 'a.starts', 'a.customer', 'a.operator_id'])->groupBy('block_id');
         foreach ($blocks as $block) {
-            $block->conflicting = $conflicts->get($block->id, []);
+            $block->setAttribute('conflicting', $conflicts->get($block->id, []));
         }
 
         return Inertia::render('admin/hours', [
@@ -53,6 +57,9 @@ class OpeningHoursController extends Controller
         ]);
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
     private function holidays(int $year): array
     {
         $easter = CarbonImmutable::createMidnightDate($year, 3, 21, Availability::ZONE)->addDays(easter_days($year));

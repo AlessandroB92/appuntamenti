@@ -51,6 +51,9 @@ class ConfigurationController extends Controller
         return to_route('admin.companies.configuration', $company)->with('success', 'Servizio aggiornato.');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function serviceData(Request $request, Company $company, ?int $ignoreId = null): array
     {
         $unique = Rule::unique('services', 'name')->where('location_id', $request->integer('location_id'));

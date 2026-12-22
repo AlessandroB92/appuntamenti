@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BookingPageController extends Controller
 {
-    public function edit(Company $company)
+    public function edit(Company $company): Response
     {
         return Inertia::render('admin/appearance', [
             'company' => $company->only(['id', 'slug', 'name', 'email', 'phone', 'is_active']),
@@ -21,7 +24,7 @@ class BookingPageController extends Controller
         ]);
     }
 
-    public function update(Request $request, Company $company)
+    public function update(Request $request, Company $company): RedirectResponse
     {
         $data = $request->validate([
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:max_width=3000,max_height=3000'],
@@ -72,7 +75,7 @@ class BookingPageController extends Controller
         return to_route('admin.companies.appearance', $company)->with('success', 'Pagina di prenotazione aggiornata.');
     }
 
-    public function logo(Request $request, Company $company)
+    public function logo(Request $request, Company $company): StreamedResponse
     {
         $file = $company->booking_page['logo'] ?? null;
         abort_unless($file && ($company->is_active || $request->user()?->isSuperAdmin()), 404);

@@ -84,6 +84,9 @@ class UserController extends Controller
         return to_route('admin.companies.team', $company)->with('success', "Servizi aggiornati per {$user->name}.");
     }
 
+    /**
+     * @return array<int, int>
+     */
     private function serviceIds(Request $request, Company $company): array
     {
         $data = $request->validate([

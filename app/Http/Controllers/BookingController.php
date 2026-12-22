@@ -4,17 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendBookingConfirmation;
 use App\Models\Company;
+use App\Models\Service;
+use App\Models\User;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class BookingController extends Controller
 {
-    private function catalog(Company $company)
+    /**
+     * @return HasMany<Service, Company>
+     */
+    private function catalog(Company $company): HasMany
     {
         abort_unless($company->is_active, 404);
 
@@ -24,7 +34,7 @@ class BookingController extends Controller
                 ->where('users.company_id', $company->id)->orderBy('users.id')->select('users.id', 'users.name')]);
     }
 
-    public function show(Company $company, Availability $availability)
+    public function show(Company $company, Availability $availability): Response
     {
         $today = CarbonImmutable::today(Availability::ZONE);
         $catalog = $this->catalog($company)->orderBy('name')->get()
@@ -49,6 +59,9 @@ class BookingController extends Controller
         ]);
     }
 
+    /**
+     * @return array{Service, \Illuminate\Database\Eloquent\Collection<int, User>, CarbonImmutable}
+     */
     private function selection(Request $request, Company $company): array
     {
         $data = $request->validate([
@@ -56,7 +69,7 @@ class BookingController extends Controller
             'service_id' => 'required|integer',
             'operator_id' => 'nullable|integer',
         ]);
-        $service = $this->catalog($company)->find($data['service_id']);
+        $service = $this->catalog($company)->find((int) $data['service_id']);
         $operators = $service?->operators;
         if (isset($data['operator_id']) && $operators) {
             $operators = $operators->where('id', $data['operator_id']);
@@ -68,7 +81,11 @@ class BookingController extends Controller
         return [$service, $operators, CarbonImmutable::parse($data['day'], Availability::ZONE)];
     }
 
-    private function firstSlot($company, $service, $first, $busy, Availability $availability): ?array
+    /**
+     * @param  Collection<string, Collection<int, \stdClass>>  $busy
+     * @return array{day: string, time: string}|null
+     */
+    private function firstSlot(Company $company, Service $service, CarbonImmutable $first, Collection $busy, Availability $availability): ?array
     {
         for ($i = 0; $i < 7; $i++) {
             $day = $first->addDays($i)->toDateString();
@@ -88,7 +105,11 @@ class BookingController extends Controller
         return null;
     }
 
-    private function busyWeek($ids, CarbonImmutable $first)
+    /**
+     * @param  Collection<int, mixed>  $ids
+     * @return Collection<string, Collection<int, \stdClass>>
+     */
+    private function busyWeek(Collection $ids, CarbonImmutable $first): Collection
     {
         return DB::table('appointments')->whereIn('operator_id', $ids)
             ->whereBetween('day', [$first->toDateString(), $first->addDays(6)->toDateString()])
@@ -96,7 +117,7 @@ class BookingController extends Controller
             ->groupBy(fn ($row) => $row->day.'-'.$row->operator_id);
     }
 
-    public function times(Request $request, Company $company, Availability $availability)
+    public function times(Request $request, Company $company, Availability $availability): JsonResponse
     {
         [$service, $operators, $first] = $this->selection($request, $company);
         $busy = $this->busyWeek($operators->pluck('id'), $first);
@@ -116,7 +137,7 @@ class BookingController extends Controller
         return response()->json($week)->header('Cache-Control', 'no-store');
     }
 
-    public function store(Request $request, Company $company, Availability $availability)
+    public function store(Request $request, Company $company, Availability $availability): RedirectResponse
     {
         [$service, $operators, $date] = $this->selection($request, $company);
         $data = $request->validate([

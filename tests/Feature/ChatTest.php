@@ -114,6 +114,9 @@ class ChatTest extends TestCase
     {
         config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'test',
             'broadcasting.connections.reverb.secret' => 'test', 'broadcasting.connections.reverb.app_id' => 'test']);
+        // The application registered channels on the default test broadcaster before switching to Reverb.
+        require base_path('routes/channels.php');
+
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/broadcasting/auth', [
             'channel_name' => 'private-chat.'.$user->id, 'socket_id' => '111.222',

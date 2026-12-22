@@ -30,7 +30,7 @@ export default function DeleteUser() {
                 <div className="relative space-y-0.5 text-red-600 dark:text-red-100">
                     <p className="font-medium">Warning</p>
                     <p className="text-sm">
-                        Please proceed with caution, this cannot be undone.
+                        Il Super Admin potrà ripristinare il tuo account.
                     </p>
                 </div>
 
@@ -45,13 +45,12 @@ export default function DeleteUser() {
                     </DialogTrigger>
                     <DialogContent>
                         <DialogTitle>
-                            Are you sure you want to delete your account?
+                            Vuoi eliminare il tuo account?
                         </DialogTitle>
                         <DialogDescription>
-                            Once your account is deleted, all of its resources
-                            and data will also be permanently deleted. Please
-                            enter your password to confirm you would like to
-                            permanently delete your account.
+                            Il tuo account sarà disattivato e lo storico resterà
+                            conservato. Soltanto il Super Admin potrà
+                            ripristinarlo. Inserisci la password per confermare.
                         </DialogDescription>
 
                         <Form
@@ -82,6 +81,7 @@ export default function DeleteUser() {
                                         />
 
                                         <InputError message={errors.password} />
+                                        <InputError message={errors.archive} />
                                     </div>
 
                                     <DialogFooter className="gap-2">

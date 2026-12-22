@@ -28,7 +28,7 @@ class Appointment extends Model
     /** @return BelongsTo<User, $this> */
     public function operator(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** @return BelongsTo<Service, $this> */

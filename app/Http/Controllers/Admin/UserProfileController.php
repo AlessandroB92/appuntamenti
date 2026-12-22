@@ -6,6 +6,7 @@ use App\Concerns\ProfileValidationRules;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\UserLifecycle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -23,7 +24,10 @@ class UserProfileController extends Controller
         $role = $request->input('role');
         $role = in_array($role, ['operator', 'company_admin'], true) ? $role : '';
 
+        $status = $request->input('status') === 'deleted' ? 'deleted' : 'active';
+
         $profiles = User::query()
+            ->when($status === 'deleted', fn ($query) => $query->onlyTrashed())
             ->whereIn('role', ['company_admin', 'operator'])
             ->with('company:id,name')
             ->when($company, fn ($query) => $query->where('company_id', $company))
@@ -31,13 +35,13 @@ class UserProfileController extends Controller
             ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%")))
             ->orderBy('name')->orderBy('id')
-            ->paginate(12, ['id', 'company_id', 'name', 'email', 'role', 'email_verified_at'])
+            ->paginate(12, ['id', 'company_id', 'name', 'email', 'role', 'email_verified_at', 'deleted_at'])
             ->withQueryString();
 
         return Inertia::render('admin/profiles', [
             'profiles' => $profiles,
             'companies' => Company::orderBy('name')->get(['id', 'name']),
-            'filters' => ['q' => $search, 'company' => $company ? (string) $company : '', 'role' => $role],
+            'filters' => ['q' => $search, 'company' => $company ? (string) $company : '', 'role' => $role, 'status' => $status],
             'success' => session('success'),
             'warning' => session('warning'),
         ]);
@@ -84,5 +88,22 @@ class UserProfileController extends Controller
         }
 
         return back()->with('success', 'Profilo aggiornato. Link di verifica inviato a '.$user->email.'.');
+    }
+
+    public function destroy(User $user, UserLifecycle $lifecycle): RedirectResponse
+    {
+        abort_unless($user->isCompanyAdmin() || $user->isOperator(), 403);
+        $lifecycle->archive($user);
+
+        return back()->with('success', 'Utente eliminato. Puoi ripristinarlo dall’archivio.');
+    }
+
+    public function restore(User $user): RedirectResponse
+    {
+        abort_unless($user->isCompanyAdmin() || $user->isOperator(), 403);
+        abort_unless($user->trashed(), 404);
+        $user->restore();
+
+        return back()->with('success', 'Utente ripristinato.');
     }
 }

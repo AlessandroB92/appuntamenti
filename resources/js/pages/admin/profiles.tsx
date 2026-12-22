@@ -1,5 +1,13 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, Clock3, Pencil, Search, UsersRound } from 'lucide-react';
+import {
+    CheckCircle2,
+    Clock3,
+    Pencil,
+    RotateCcw,
+    Trash2,
+    Search,
+    UsersRound,
+} from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -21,6 +29,7 @@ type Profile = {
     name: string;
     email: string;
     email_verified_at: string | null;
+    deleted_at: string | null;
     role: 'company_admin' | 'operator';
     company: Company | null;
 };
@@ -34,7 +43,7 @@ type Props = {
         next_page_url: string | null;
     };
     companies: Company[];
-    filters: { q: string; company: string; role: string };
+    filters: { q: string; company: string; role: string; status: string };
 
     warning?: string;
 };
@@ -144,6 +153,8 @@ export default function Profiles({
 }: Props) {
     const [selected, setSelected] = useState<Profile | null>(null);
     const search = useForm(filters);
+    const [archive, setArchive] = useState<Profile | null>(null);
+    const action = useForm<{ archive?: string }>({});
     return (
         <>
             <Head title="Utenti" />
@@ -220,6 +231,17 @@ export default function Profiles({
                             </option>
                             <option value="operator">Operatori</option>
                         </select>
+                        <select
+                            aria-label="Stato"
+                            className={selectStyle}
+                            value={search.data.status}
+                            onChange={(event) =>
+                                search.setData('status', event.target.value)
+                            }
+                        >
+                            <option value="active">Utenti attivi</option>
+                            <option value="deleted">Utenti eliminati</option>
+                        </select>
                         <Button type="submit" disabled={search.processing}>
                             <Search /> Cerca
                         </Button>
@@ -284,16 +306,39 @@ export default function Profiles({
                                         </>
                                     )}
                                 </span>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setSelected(user)}
-                                    aria-label={
-                                        'Modifica profilo di ' + user.name
-                                    }
-                                >
-                                    <Pencil /> Modifica
-                                </Button>
+                                <div className="flex gap-2">
+                                    {!user.deleted_at && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setSelected(user)}
+                                        >
+                                            <Pencil /> Modifica
+                                        </Button>
+                                    )}
+                                    <Button
+                                        variant={
+                                            user.deleted_at
+                                                ? 'outline'
+                                                : 'destructive'
+                                        }
+                                        size="sm"
+                                        onClick={() => {
+                                            action.clearErrors();
+                                            setArchive(user);
+                                        }}
+                                    >
+                                        {user.deleted_at ? (
+                                            <>
+                                                <RotateCcw /> Ripristina
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Trash2 /> Elimina
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
                             </li>
                         ))}
                     </ul>
@@ -331,6 +376,68 @@ export default function Profiles({
                         </nav>
                     )}
                 </section>
+                {archive && (
+                    <Dialog
+                        open
+                        onOpenChange={(open) => {
+                            if (!open && !action.processing) setArchive(null);
+                        }}
+                    >
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>
+                                    {archive.deleted_at
+                                        ? 'Ripristina utente'
+                                        : 'Elimina utente'}
+                                </DialogTitle>
+                                <DialogDescription>
+                                    {archive.deleted_at
+                                        ? 'L’utente potrà nuovamente accedere con le proprie credenziali.'
+                                        : 'L’accesso verrà revocato. Lo storico e le assegnazioni saranno conservati e potrai ripristinare il profilo.'}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <p className="text-sm font-medium">
+                                {archive.name} · {archive.email}
+                            </p>
+                            <InputError message={action.errors.archive} />
+                            <DialogFooter>
+                                <Button
+                                    variant="outline"
+                                    disabled={action.processing}
+                                    onClick={() => setArchive(null)}
+                                >
+                                    Annulla
+                                </Button>
+                                <Button
+                                    variant={
+                                        archive.deleted_at
+                                            ? 'default'
+                                            : 'destructive'
+                                    }
+                                    disabled={action.processing}
+                                    onClick={() => {
+                                        const path =
+                                            '/admin/users/' + archive.id;
+                                        const options = {
+                                            preserveScroll: true,
+                                            onSuccess: () => setArchive(null),
+                                        };
+                                        if (archive.deleted_at)
+                                            action.patch(
+                                                path + '/restore',
+                                                options,
+                                            );
+                                        else action.delete(path, options);
+                                    }}
+                                >
+                                    {archive.deleted_at
+                                        ? 'Ripristina'
+                                        : 'Elimina utente'}
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                )}
                 {selected && (
                     <EditProfile
                         profile={selected}

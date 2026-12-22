@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, mixed>|null $booking_page
  * @property array<int, array<int, array{start: string, end: string}>>|null $opening_hours
  */
-#[Fillable(['name', 'slug', 'email', 'phone', 'is_active'])]
+#[Fillable(['name', 'slug', 'email', 'phone', 'is_active', 'trade_name', 'vat_number', 'tax_code', 'sdi_code', 'pec', 'website', 'address', 'street_number', 'postal_code', 'city', 'province', 'country_code'])]
 class Company extends Model
 {
     protected function casts(): array

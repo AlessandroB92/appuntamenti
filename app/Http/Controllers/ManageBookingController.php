@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendBookingConfirmation;
 use App\Models\Appointment;
+use App\Models\User;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -153,6 +154,9 @@ class ManageBookingController extends Controller
                 if ($cancel) {
                     $booking->cancelled_at = now();
                 } else {
+                    if (! User::whereKey($booking->operator_id)->lockForUpdate()->first()) {
+                        return false;
+                    }
                     $slots = $this->canReschedule($booking) ? $this->slots($booking, $data['day']) : [];
                     if (! isset($slots[$data['starts']])) {
                         return false;

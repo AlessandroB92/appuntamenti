@@ -42,6 +42,16 @@ composer run dev
 
 Apri [localhost:8000](http://localhost:8000). Crea un'azienda, una sede, un servizio e un operatore. Configura gli orari di apertura e associa il servizio all'operatore per provare il modulo pubblico.
 
+### Anagrafica, archivio e integrità del database
+
+Il super admin può aggiornare i dati fiscali, i recapiti e la sede legale dalla panoramica aziendale. Partita IVA e codice fiscale sono univoci quando valorizzati. I campi fiscali sono facoltativi e la validazione è di formato, non di verifica anagrafica presso servizi esterni.
+
+Nella sezione Utenti, il filtro **Utenti eliminati** permette di ripristinare gli account archiviati. La cancellazione è logica (soft delete): revoca le sessioni e conserva appuntamenti, associazioni e storico. Le email rimangono riservate agli account archiviati. Prima di archiviare un operatore è necessario spostare o annullare gli appuntamenti in programma. Il ruolo super admin è protetto e non è assegnabile da interfaccia.
+
+In PostgreSQL le chiavi esterne composte verificano la coerenza tra aziende, sedi, servizi, operatori e riferimenti della chat, oltre ai vincoli temporali già presenti. Le nuove migrazioni sono incrementali: per aggiornare un database esistente è sufficiente eseguire `php artisan migrate`, dopo aver verificato ambiente e backup.
+
+In ambiente locale o di test, `php artisan db:seed` crea un'azienda dimostrativa e due account senza credenziali predefinite. Il seeder è ripetibile e non crea super admin; usa il comando dedicato per il tuo account e il recupero password per gli account demo. Non viene eseguito automaticamente dalle migrazioni.
+
 ### Servizi opzionali
 
 Le email di sviluppo vengono scritte nel log locale. Per provarle con Mailpit configura le opzioni SMTP indicate in `.env.example`. Usa dati fittizi per le dimostrazioni.

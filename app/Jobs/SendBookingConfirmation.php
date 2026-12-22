@@ -62,7 +62,7 @@ class SendBookingConfirmation implements ShouldQueue
         $company = $booking->company;
         $forOperator = $this->forOperator;
         $operator = $booking->operator;
-        if ($forOperator && (! $operator?->isOperator() || ! $operator->hasVerifiedEmail()
+        if ($forOperator && (! $operator?->isOperator() || $operator->trashed() || ! $operator->hasVerifiedEmail()
             || $operator->company_id !== $booking->company_id)) {
             return;
         }

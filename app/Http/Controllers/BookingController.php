@@ -160,19 +160,27 @@ class BookingController extends Controller
         $day = $date->toDateString();
         $start = $data['starts'];
         foreach ($operators as $operator) {
-            $slots = $availability->slots($company, $day, $operator->id, $service->duration_minutes, null);
-            if (! isset($slots[$start])) {
-                continue;
-            }
-
             try {
-                $id = DB::table('appointments')->insertGetId([
-                    'company_id' => $company->id, 'location_id' => $service->location_id,
-                    'service_id' => $service->id, 'operator_id' => $operator->id,
-                    'customer' => $data['first'].' '.$data['last'], 'phone' => $data['phone'],
-                    'email' => $data['email'], 'day' => $day, 'starts' => $start, 'ends' => $slots[$start],
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
+                [$id, $slots] = DB::transaction(function () use ($company, $operator, $service, $availability, $day, $start, $data) {
+                    if (! User::whereKey($operator->id)->lockForUpdate()->first()) {
+                        return [null, []];
+                    }
+                    $slots = $availability->slots($company, $day, $operator->id, $service->duration_minutes, null);
+                    if (! isset($slots[$start])) {
+                        return [null, []];
+                    }
+
+                    return [DB::table('appointments')->insertGetId([
+                        'company_id' => $company->id, 'location_id' => $service->location_id,
+                        'service_id' => $service->id, 'operator_id' => $operator->id,
+                        'customer' => $data['first'].' '.$data['last'], 'phone' => $data['phone'],
+                        'email' => $data['email'], 'day' => $day, 'starts' => $start, 'ends' => $slots[$start],
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]), $slots];
+                });
+                if (! $id) {
+                    continue;
+                }
             } catch (QueryException $error) {
                 if ($error->getCode() === '23P01') {
                     continue;

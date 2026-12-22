@@ -1,7 +1,9 @@
-import type { FormEvent } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import {
+    CompanyRegistryButton,
+    type CompanyRegistryData,
+} from '@/components/company-registry-form';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, Building2, UsersRound } from 'lucide-react';
-import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -10,11 +12,9 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { dashboard } from '@/routes';
 
-type Company = {
+type Company = CompanyRegistryData & {
     id: number;
     name: string;
     slug: string;
@@ -31,13 +31,6 @@ type Props = {
 };
 
 export default function Companies({ companies }: Props) {
-    const form = useForm({ name: '', email: '', phone: '' });
-
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        form.post('/admin/companies', { onSuccess: () => form.reset() });
-    }
-
     return (
         <>
             <Head title="Aziende" />
@@ -75,14 +68,19 @@ export default function Companies({ companies }: Props) {
                     </div>
                 </section>
 
-                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+                <div className="grid items-start gap-6">
                     <Card className="border-border/70 shadow-sm">
-                        <CardHeader>
-                            <CardTitle>Aziende registrate</CardTitle>
-                            <CardDescription>
-                                Ogni azienda raggruppa i suoi amministratori e
-                                operatori.
-                            </CardDescription>
+                        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="space-y-1.5">
+                                <CardTitle>Aziende registrate</CardTitle>
+                                <CardDescription>
+                                    Ogni azienda raggruppa i suoi amministratori
+                                    e operatori.
+                                </CardDescription>
+                            </div>
+                            <div className="shrink-0 self-start sm:self-center">
+                                <CompanyRegistryButton />
+                            </div>
                         </CardHeader>
                         <CardContent>
                             {companies.length === 0 ? (
@@ -94,8 +92,8 @@ export default function Companies({ companies }: Props) {
                                         Nessuna azienda ancora
                                     </p>
                                     <p className="mt-1 text-sm text-muted-foreground">
-                                        Aggiungi la prima azienda dal modulo qui
-                                        accanto.
+                                        Aggiungi la prima azienda dal pulsante
+                                        in alto.
                                     </p>
                                 </div>
                             ) : (
@@ -163,97 +161,6 @@ export default function Companies({ companies }: Props) {
                                     ))}
                                 </div>
                             )}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="border-border/70 shadow-sm xl:sticky xl:top-6">
-                        <CardHeader>
-                            <div className="mb-1 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                <Building2 className="size-5" />
-                            </div>
-                            <CardTitle>Nuova azienda</CardTitle>
-                            <CardDescription>
-                                Inserisci il nome; email e telefono sono
-                                facoltativi.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form
-                                onSubmit={submit}
-                                className="flex flex-col gap-4"
-                            >
-                                <div className="grid gap-2">
-                                    <Label htmlFor="name">Nome azienda</Label>
-                                    <Input
-                                        id="name"
-                                        value={form.data.name}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'name',
-                                                event.target.value,
-                                            )
-                                        }
-                                        required
-                                        maxLength={150}
-                                        autoComplete="organization"
-                                        placeholder="Es. Studio Rossi"
-                                    />
-                                    <InputError message={form.errors.name} />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="email">
-                                        Email aziendale
-                                    </Label>
-                                    <Input
-                                        id="email"
-                                        type="email"
-                                        value={form.data.email}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'email',
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={255}
-                                        autoComplete="email"
-                                        placeholder="info@azienda.it"
-                                    />
-                                    <InputError message={form.errors.email} />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="phone">Telefono</Label>
-                                    <Input
-                                        id="phone"
-                                        type="tel"
-                                        value={form.data.phone}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'phone',
-                                                event.target.value,
-                                            )
-                                        }
-                                        maxLength={40}
-                                        autoComplete="tel"
-                                        placeholder="Numero di telefono"
-                                    />
-                                    <InputError message={form.errors.phone} />
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    disabled={form.processing}
-                                    className="mt-1 gap-2"
-                                >
-                                    {form.processing
-                                        ? 'Salvataggio…'
-                                        : 'Crea azienda'}
-                                    {!form.processing && (
-                                        <ArrowRight className="size-4" />
-                                    )}
-                                </Button>
-                            </form>
                         </CardContent>
                     </Card>
                 </div>

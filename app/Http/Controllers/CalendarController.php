@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\SendBookingConfirmation;
 use App\Models\Appointment;
 use App\Models\Company;
+use App\Models\User;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -173,6 +174,9 @@ class CalendarController extends Controller
                     if ($before->outcome) {
                         throw ValidationException::withMessages(['starts' => 'Rimuovi prima l’esito registrato.']);
                     }
+                }
+                if (! User::where('company_id', $company->id)->whereKey($request->integer('operator_id'))->lockForUpdate()->first()) {
+                    throw ValidationException::withMessages(['operator_id' => 'Operatore non disponibile.']);
                 }
                 [$data, $service, $slots] = $this->options($request, $company, $availability, $appointment);
                 if (! isset($slots[$fields['starts']])) {

@@ -1,3 +1,7 @@
+import {
+    CompanyRegistryButton,
+    type CompanyRegistryData,
+} from '@/components/company-registry-form';
 import { CopyBookingLink } from '@/components/copy-booking-link';
 import { Button } from '@/components/ui/button';
 import { ExternalLink } from 'lucide-react';
@@ -19,7 +23,7 @@ import {
 } from '@/components/ui/card';
 import { dashboard } from '@/routes';
 
-type Company = {
+type Company = CompanyRegistryData & {
     id: number;
     slug: string;
     name: string;
@@ -50,6 +54,22 @@ export default function CompanyHome({
                 isSuperAdmin={isSuperAdmin}
                 activeSection="overview"
             >
+                {isSuperAdmin && (
+                    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
+                        <div>
+                            <h2 className="font-semibold">
+                                Anagrafica aziendale
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                {company.vat_number
+                                    ? 'P. IVA ' + company.vat_number
+                                    : 'Partita IVA non inserita'}
+                                {company.pec ? ' · ' + company.pec : ''}
+                            </p>
+                        </div>
+                        <CompanyRegistryButton company={company} />
+                    </section>
+                )}
                 {company.is_active && (
                     <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
                         <div className="mr-auto">

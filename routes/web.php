@@ -72,6 +72,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('super-admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('users', [UserProfileController::class, 'index'])->name('users.index');
+        Route::delete('users/{user}', [UserProfileController::class, 'destroy'])->whereNumber('user')->name('users.destroy');
+        Route::patch('users/{user}/restore', [UserProfileController::class, 'restore'])->whereNumber('user')->withTrashed()->name('users.restore');
+        Route::patch('companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
         Route::patch('users/{user}', [UserProfileController::class, 'update'])->whereNumber('user')->name('users.update');
         Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
         Route::post('companies', [CompanyController::class, 'store'])->name('companies.store');
